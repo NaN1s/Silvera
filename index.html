@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Silvera KG — украшения</title>
+  <meta name="description" content="Silvera KG: этно-наборы, браслеты, серьги, кулоны, кольца, чекелики, этно-пояса и аксессуары. Украшай себя каждый день.">
+  <meta name="theme-color" content="#2a2c30">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" data-i18n-aria="menu" aria-label="Меню">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a href="#/" class="brand" aria-label="Silvera KG">
+      <img class="brand-img" src="assets/logo.png" alt="">
+      <span class="brand-text">SILVERA</span>
+    </a>
+    <div class="actions">
+      <div class="lang">
+        <button data-lang="ru">RU</button><span>|</span><button data-lang="en">ENG</button>
+      </div>
+      <button id="authBtn" class="auth-btn" aria-label="Аккаунт">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.200 3.600-7 8-7s8 2.800 8 7"/></svg>
+        <span id="authText" class="auth-text" data-i18n="login">Войти</span>
+      </button>
+      <button id="cartBtn" class="icon-btn" data-i18n-aria="cart" aria-label="Корзина">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+        <span id="cartCount" class="badge">0</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="overlay" class="overlay"></div>
+
+  <nav id="drawer" class="drawer">
+    <div class="drawer-head">
+      <a href="#/" class="brand light"><img class="brand-img" src="assets/logo.png" alt=""><span class="brand-text">SILVERA</span></a>
+      <button id="closeMenu" class="icon-btn" data-i18n-aria="close" aria-label="Закрыть">×</button>
+    </div>
+    <div id="drawerAuth" class="drawer-auth"></div>
+    <ul id="menuList"></ul>
+    <a class="admin-link" href="admin.html">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span data-i18n="adminPanel">Админ-панель</span>
+    </a>
+  </nav>
+
+  <main id="view"></main>
+
+  <footer class="footer">
+    <img class="footer-logo" src="assets/logo.png" alt="Silvera KG">
+    <p><a id="waLink" href="#" target="_blank" rel="noopener" data-i18n="footer">Свяжитесь с менеджером в WhatsApp</a></p>
+    <p class="muted">© Silvera KG. <span data-i18n="rights">Все права защищены.</span></p>
+  </footer>
+
+  <aside id="cart" class="cart">
+    <div class="drawer-head dark-text">
+      <h3 data-i18n="cart">Корзина</h3>
+      <button id="closeCart" class="icon-btn" data-i18n-aria="close" aria-label="Закрыть">×</button>
+    </div>
+    <div id="cartItems" class="cart-items"></div>
+    <div class="cart-foot">
+      <div id="cartTotalRow" class="total-row"><span data-i18n="total">Итого</span><strong id="cartTotal"></strong></div>
+      <button id="checkout" class="btn wa" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+        <span data-i18n="order">Заказать в WhatsApp</span>
+      </button>
+    </div>
+  </aside>
+
+  <div id="modal" class="modal"><div id="modalBox" class="modal-box"></div></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

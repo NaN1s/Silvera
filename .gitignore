@@ -1,0 +1,13 @@
+# Системные файлы macOS
+.DS_Store
+
+# Секретные настройки
+.env
+.env.*
+!.env.example
+
+# Зависимости
+node_modules/
+
+# Системные файлы
+.DS_Store
