@@ -3,7 +3,34 @@ import { CATEGORIES } from "./categories.js";
 import { t, getLang, setLang, applyI18n, pick } from "./i18n.js";
 import { fetchProducts, getClient, thumbUrl, installImgFallback } from "./db.js";
 
+import { initEffects, nyYear } from "./effects.js";
+
 installImgFallback();
+
+const BEADS = `<svg class="beads" viewBox="0 0 200 200" aria-hidden="true"><circle class="bd1" cx="100" cy="100" r="97"/><circle class="bd2" cx="100" cy="100" r="90"/></svg>`;
+
+// Ёлочные шары, висящие на нитях (показываются только в новогодний период)
+function baublesHTML() {
+  const list = [
+    ["3%", 64, 40, "0s", "#e6e1f7", "#6d5fa0"],
+    ["10%", 112, 30, "-1.2s", "#f6dce9", "#9a6b97"],
+    ["90%", 96, 34, "-0.6s", "#d8e6f7", "#5f79a8"],
+    ["96%", 58, 42, "-2s", "#e6e1f7", "#4d4180"],
+  ];
+  return `<div class="baubles ny-only" aria-hidden="true">${list
+    .map(
+      ([x, len, sz, d, c1, c2]) =>
+        `<span class="bauble" style="--x:${x};--len:${len}px;--sz:${sz}px;--d:${d};--c1:${c1};--c2:${c2}"><i></i></span>`
+    )
+    .join("")}</div>`;
+}
+
+// Бегущая строка с девизом и категориями
+function marqueeHTML() {
+  const words = [t("heroTitle"), ...CATEGORIES.map((c) => catLabel(c))];
+  const one = words.map((w) => `<span>${esc(w)}</span>`).join("");
+  return `<div class="marquee" aria-hidden="true"><div class="marquee-track">${one}${one}</div></div>`;
+}
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) =>
@@ -83,7 +110,7 @@ function viewHome() {
     <a class="tile reveal" ${delay(i)} href="#/c/${c.slug}">
       ${p ? `<img class="tile-img" src="${esc(thumbUrl(firstImg(p)))}" data-full="${esc(firstImg(p))}" alt="" loading="lazy" decoding="async">` : ""}
       <i class="sheen"></i>
-      <span class="tile-label">${esc(catLabel(c))}<em>→</em></span>
+      <span class="tile-label">${esc(catLabel(c))}</span>
     </a>`;
   }).join("");
 
@@ -92,15 +119,19 @@ function viewHome() {
   return `
   <section class="hero">
     <div class="hero-bg"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span>${sparkles()}</div>
+    ${baublesHTML()}
     <div class="hero-inner">
-      <div class="logo-wrap"><span class="logo-ring"></span><img class="hero-logo" src="assets/logo.png" alt="Silvera KG"></div>
-      <p class="kicker">${t("heroKicker")}</p>
-      <h1>${t("heroTitle")}</h1>
-      <p class="hero-sub">${t("heroSub")}</p>
-      <div class="chips">${chips}</div>
-      <a class="btn light" href="#/all">${t("heroBtn")}</a>
+      <div class="logo-wrap" style="--k:0">${BEADS}<img class="hero-logo" src="assets/logo.png" alt="Silvera KG"></div>
+      <p class="ny-ribbon" style="--k:1">❄ ${esc(t("nyGreet").replace("{y}", nyYear()))} ❄</p>
+      <p class="kicker" style="--k:2">${t("heroKicker")}</p>
+      <h1 style="--k:3">${t("heroTitle")}</h1>
+      <p class="hero-sub" style="--k:4">${t("heroSub")}</p>
+      <div class="chips" style="--k:5">${chips}</div>
+      <a class="btn light" style="--k:7" href="#/all">${t("heroBtn")}</a>
     </div>
+    <div class="orn-band hero-orn"></div>
   </section>
+  ${marqueeHTML()}
   <section class="section">
     <h2 class="section-title reveal">${t("shopByCat")}</h2>
     <div class="tiles">${tiles}</div>
@@ -537,6 +568,7 @@ window.addEventListener("hashchange", render);
 
 (async function init() {
   applyI18n();
+  initEffects();
   renderMenu();
   renderAuthUI();
   $("#view").innerHTML = `<p class="empty">${t("loading")}</p>`;
