@@ -234,8 +234,15 @@ ul { list-style: none; }
 .modal.open .modal-box { animation: popIn .4s cubic-bezier(.2,.8,.2,1); }
 .modal-box { position: relative; background: linear-gradient(180deg, #fff, #f5f6f7); width: min(900px, 100%); max-height: 92vh; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
 .modal-box.narrow { grid-template-columns: 1fr; width: min(430px, 100%); }
-.modal-close { position: absolute; top: 8px; right: 12px; z-index: 2; font-size: 32px; line-height: 1; color: var(--dark); transition: transform .3s; }
-.modal-close:hover { transform: rotate(90deg); }
+/* Крестик закрытия: круглая белая кнопка, всегда видна поверх фото и не уезжает при прокрутке */
+.modal-close {
+  position: sticky; top: 10px; z-index: 5; grid-column: 1 / -1; justify-self: end;
+  width: 42px; height: 42px; margin: 10px 10px -52px 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 28px; line-height: 1; color: var(--ink); background: rgba(255,255,255,.95);
+  box-shadow: 0 2px 12px rgba(0,0,0,.35); transition: transform .3s, background .2s;
+}
+.modal-close:hover { transform: rotate(90deg); background: #fff; }
 .modal-gallery img#mainImg { width: 100%; aspect-ratio: 1; object-fit: cover; background: linear-gradient(135deg, #eceef1, #c3c7cd); }
 .thumbs { display: flex; gap: 8px; padding: 8px; overflow-x: auto; }
 .thumbs img { width: 60px; height: 60px; object-fit: cover; cursor: pointer; border: 1px solid var(--silver-light); transition: transform .2s; }
@@ -322,4 +329,13 @@ table.list img { width: 52px; height: 52px; object-fit: cover; background: var(-
 .row-actions button { padding: 6px 10px; border: 1px solid var(--silver); font-size: 12px; transition: background .2s; }
 .row-actions button:hover { background: var(--bg); }
 .row-actions button.danger { color: #b3261e; border-color: #e0b4b0; }
+.row-actions button.primary { background: var(--dark); color: #fff; border-color: var(--dark); }
+.row-actions button.primary:hover { background: #000; }
+.form-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn.ghost { background: none; color: var(--dark); border: 1px solid var(--silver); }
+.btn.ghost:hover { background: var(--bg); box-shadow: none; }
+.admin-card.editing { border-color: var(--dark); box-shadow: 0 0 0 3px rgba(125,130,138,.25); }
+.thumb-edit { position: relative; }
+.thumb-edit img { width: 72px; height: 72px; object-fit: cover; border: 1px solid var(--silver-light); }
+.thumb-edit button { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; background: #b3261e; color: #fff; font-size: 15px; line-height: 1; }
 @media (max-width: 640px) { .row2 { grid-template-columns: 1fr; } .admin-card { padding: 18px; } .admin-top .brand-text { display: inline; font-size: 16px; letter-spacing: .2em; } }

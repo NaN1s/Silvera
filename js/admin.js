@@ -13,6 +13,10 @@ const loginToEmail = (login) => `${login.trim().toLowerCase()}@${CONFIG.ADMIN_EM
 const ADMIN_EMAIL = `3535@${CONFIG.ADMIN_EMAIL_DOMAIN}`;
 const isAdmin = (user) => !!user && user.email === ADMIN_EMAIL;
 
+// Режим редактирования: какой товар правим и какие его фото оставляем
+let editing = null;
+let keepImages = [];
+
 function showNotice(msg, err = false) {
   const el = $("#notice");
   if (!el) return;
@@ -64,8 +68,8 @@ async function renderPanel() {
       <div><a href="index.html" class="muted" style="margin-right:16px">← На сайт</a><button id="logout" class="btn small">Выйти</button></div>
     </div>
 
-    <div class="admin-card">
-      <h2>Новый товар</h2>
+    <div id="formCard" class="admin-card">
+      <h2 id="formTitle">Новый товар</h2>
       <div id="notice" class="notice" style="display:none"></div>
       <form id="addForm">
         <div class="field"><label>Категория</label>
@@ -81,10 +85,15 @@ async function renderPanel() {
           <div class="field"><label>Описание (ENG)</label><textarea name="desc_en" rows="4" placeholder="необязательно"></textarea></div>
         </div>
         <div class="field"><label>Цена (${esc(CONFIG.CURRENCY_RU)}) — необязательно</label><input name="price" type="number" min="0" step="1"></div>
-        <div class="field"><label>Фотографии (можно несколько)</label>
+        <div id="existingBox" class="field" style="display:none"><label>Текущие фото (× — убрать, первое — главное)</label>
+          <div id="existing" class="previews"></div></div>
+        <div class="field"><label id="filesLabel">Фотографии (можно несколько)</label>
           <input id="files" type="file" accept="image/*" multiple required>
           <div id="previews" class="previews"></div></div>
-        <button id="saveBtn" class="btn">Опубликовать</button>
+        <div class="form-actions">
+          <button id="saveBtn" class="btn">Опубликовать</button>
+          <button id="cancelEdit" type="button" class="btn ghost" style="display:none">Отмена</button>
+        </div>
       </form>
     </div>
 
@@ -93,6 +102,9 @@ async function renderPanel() {
       <div id="list">Загрузка…</div>
     </div>
   </div>`;
+
+  editing = null;
+  keepImages = [];
 
   $("#logout").addEventListener("click", async () => {
     await sb.auth.signOut();
@@ -109,8 +121,70 @@ async function renderPanel() {
     });
   });
 
-  $("#addForm").addEventListener("submit", onAdd);
+  $("#existing").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rm]");
+    if (!b) return;
+    keepImages.splice(Number(b.dataset.rm), 1);
+    renderExisting();
+  });
+
+  $("#addForm").addEventListener("submit", onSave);
+  $("#cancelEdit").addEventListener("click", () => {
+    resetForm();
+    showNotice("");
+  });
   loadList();
+}
+
+/* ---------- Редактирование ---------- */
+
+function renderExisting() {
+  $("#existing").innerHTML = keepImages
+    .map(
+      (u, i) =>
+        `<div class="thumb-edit"><img src="${esc(u)}" alt=""><button type="button" data-rm="${i}" aria-label="Убрать фото">×</button></div>`
+    )
+    .join("");
+}
+
+function startEdit(p) {
+  editing = p;
+  keepImages = [...(p.images || [])];
+  const form = $("#addForm");
+  form.reset();
+  $("#previews").innerHTML = "";
+  form.elements.category.value = p.category;
+  form.elements.name_ru.value = p.name_ru || "";
+  form.elements.name_en.value = p.name_en || "";
+  form.elements.desc_ru.value = p.desc_ru || "";
+  form.elements.desc_en.value = p.desc_en || "";
+  form.elements.price.value = p.price ?? "";
+
+  $("#formTitle").textContent = "Редактирование: " + (p.name_ru || "");
+  $("#saveBtn").textContent = "Сохранить изменения";
+  $("#cancelEdit").style.display = "";
+  $("#existingBox").style.display = "";
+  $("#filesLabel").textContent = "Добавить ещё фото (необязательно)";
+  $("#files").required = false;
+  $("#formCard").classList.add("editing");
+  renderExisting();
+  showNotice("");
+  $("#formCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function resetForm() {
+  editing = null;
+  keepImages = [];
+  $("#addForm").reset();
+  $("#previews").innerHTML = "";
+  $("#existing").innerHTML = "";
+  $("#existingBox").style.display = "none";
+  $("#cancelEdit").style.display = "none";
+  $("#formTitle").textContent = "Новый товар";
+  $("#saveBtn").textContent = "Опубликовать";
+  $("#filesLabel").textContent = "Фотографии (можно несколько)";
+  $("#files").required = true;
+  $("#formCard").classList.remove("editing");
 }
 
 // Уменьшаем фото до 1600px, чтобы сайт грузился быстро
@@ -124,18 +198,20 @@ async function resize(file, max = 1600) {
   return new Promise((res) => c.toBlob(res, "image/jpeg", 0.86));
 }
 
-async function onAdd(e) {
+const storagePath = (url) => (url.split(`/${CONFIG.BUCKET}/`)[1] || "").split("?")[0];
+
+async function onSave(e) {
   e.preventDefault();
   const form = e.target;
   const btn = $("#saveBtn");
   const files = [...$("#files").files];
-  if (!files.length) return showNotice("Добавьте хотя бы одну фотографию", true);
+  if (keepImages.length + files.length === 0) return showNotice("Добавьте хотя бы одну фотографию", true);
 
   btn.disabled = true;
-  btn.textContent = "Загрузка…";
+  btn.textContent = "Сохранение…";
   showNotice("");
   try {
-    const urls = [];
+    const urls = [...keepImages];
     for (const file of files) {
       const blob = await resize(file);
       const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -145,7 +221,7 @@ async function onAdd(e) {
     }
     const f = new FormData(form);
     const price = f.get("price");
-    const { error } = await sb.from("products").insert({
+    const row = {
       category: f.get("category"),
       name_ru: f.get("name_ru").trim(),
       name_en: f.get("name_en").trim() || null,
@@ -153,21 +229,33 @@ async function onAdd(e) {
       desc_en: f.get("desc_en").trim() || null,
       price: price === "" ? null : Number(price),
       images: urls,
-      published: true,
-    });
-    if (error) throw error;
-    form.reset();
-    $("#previews").innerHTML = "";
-    showNotice("Товар опубликован ✓");
+    };
+
+    if (editing) {
+      const { error } = await sb.from("products").update(row).eq("id", editing.id);
+      if (error) throw error;
+      // Удалённые из товара фото убираем и из хранилища (если не получится — не страшно)
+      const removed = (editing.images || []).filter((u) => !urls.includes(u)).map(storagePath).filter(Boolean);
+      if (removed.length) await sb.storage.from(CONFIG.BUCKET).remove(removed);
+      resetForm();
+      showNotice("Изменения сохранены ✓");
+    } else {
+      const { error } = await sb.from("products").insert({ ...row, published: true });
+      if (error) throw error;
+      resetForm();
+      showNotice("Товар опубликован ✓");
+    }
     loadList();
   } catch (err) {
     console.error(err);
     showNotice("Ошибка: " + (err.message || err), true);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Опубликовать";
+    btn.textContent = editing ? "Сохранить изменения" : "Опубликовать";
   }
 }
+
+/* ---------- Список товаров ---------- */
 
 async function loadList() {
   const { data, error } = await sb.from("products").select("*").order("created_at", { ascending: false });
@@ -185,6 +273,7 @@ async function loadList() {
         <td>${esc(cat ? cat.ru : p.category)}</td>
         <td>${p.price ?? "—"}</td>
         <td><div class="row-actions">
+          <button class="primary" data-act="edit" data-id="${esc(p.id)}">Изменить</button>
           <button data-act="toggle" data-id="${esc(p.id)}" data-pub="${p.published}">${p.published ? "Скрыть" : "Показать"}</button>
           <button class="danger" data-act="del" data-id="${esc(p.id)}">Удалить</button>
         </div></td></tr>`;
@@ -195,18 +284,21 @@ async function loadList() {
   box.querySelectorAll("button[data-act]").forEach((b) =>
     b.addEventListener("click", async () => {
       const id = b.dataset.id;
+      const item = data.find((x) => String(x.id) === id);
+      if (b.dataset.act === "edit") {
+        if (item) startEdit(item);
+        return;
+      }
       if (b.dataset.act === "toggle") {
         const { error } = await sb.from("products").update({ published: b.dataset.pub !== "true" }).eq("id", id);
         if (error) return showNotice("Ошибка: " + error.message, true);
       } else {
         if (!confirm("Удалить товар?")) return;
-        const item = data.find((x) => String(x.id) === id);
         const { error } = await sb.from("products").delete().eq("id", id);
         if (error) return showNotice("Ошибка: " + error.message, true);
+        if (editing && String(editing.id) === id) resetForm();
         // Чистим файлы из хранилища (если не получится — не страшно)
-        const paths = ((item && item.images) || [])
-          .map((u) => u.split(`/${CONFIG.BUCKET}/`)[1])
-          .filter(Boolean);
+        const paths = ((item && item.images) || []).map(storagePath).filter(Boolean);
         if (paths.length) await sb.storage.from(CONFIG.BUCKET).remove(paths);
       }
       loadList();
