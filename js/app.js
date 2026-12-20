@@ -3,7 +3,7 @@ import { CATEGORIES } from "./categories.js";
 import { t, getLang, setLang, applyI18n, pick } from "./i18n.js";
 import { fetchProducts, getClient, thumbUrl, installImgFallback } from "./db.js";
 
-import { initEffects, nyYear } from "./effects.js";
+import { initEffects } from "./effects.js";
 
 installImgFallback();
 
@@ -122,7 +122,7 @@ function viewHome() {
     ${baublesHTML()}
     <div class="hero-inner">
       <div class="logo-wrap" style="--k:0">${BEADS}<img class="hero-logo" src="assets/logo.png" alt="Silvera KG"></div>
-      <p class="ny-ribbon" style="--k:1">❄ ${esc(t("nyGreet").replace("{y}", nyYear()))} ❄</p>
+      <p class="welcome-ribbon" style="--k:1">✧ ${esc(t("welcomeStore"))} ✧</p>
       <p class="kicker" style="--k:2">${t("heroKicker")}</p>
       <h1 style="--k:3">${t("heroTitle")}</h1>
       <p class="hero-sub" style="--k:4">${t("heroSub")}</p>
