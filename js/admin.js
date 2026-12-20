@@ -1,6 +1,8 @@
 import { CONFIG } from "./config.js";
 import { CATEGORIES } from "./categories.js";
-import { getClient } from "./db.js";
+import { getClient, thumbUrl, installImgFallback } from "./db.js";
+
+installImgFallback();
 
 const app = document.getElementById("app");
 const esc = (s) =>
@@ -142,7 +144,7 @@ function renderExisting() {
   $("#existing").innerHTML = keepImages
     .map(
       (u, i) =>
-        `<div class="thumb-edit"><img src="${esc(u)}" alt=""><button type="button" data-rm="${i}" aria-label="Убрать фото">×</button></div>`
+        `<div class="thumb-edit"><img src="${esc(thumbUrl(u))}" data-full="${esc(u)}" alt=""><button type="button" data-rm="${i}" aria-label="Убрать фото">×</button></div>`
     )
     .join("");
 }
@@ -187,18 +189,49 @@ function resetForm() {
   $("#formCard").classList.remove("editing");
 }
 
-// Уменьшаем фото до 1600px, чтобы сайт грузился быстро
-async function resize(file, max = 1600) {
+// Оптимизация фото: уменьшаем и сжимаем в WebP (если браузер не умеет — JPEG).
+// Для каждого фото делаем две версии: полную (1200 px) и миниатюру (480 px) для каталога.
+async function toCanvas(file, max) {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * k);
   c.height = Math.round(bmp.height * k);
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res) => c.toBlob(res, "image/jpeg", 0.86));
+  return c;
+}
+
+function encode(canvas, q) {
+  return new Promise((res) =>
+    canvas.toBlob(
+      (b) => {
+        if (b && b.type === "image/webp") return res({ blob: b, ext: "webp" });
+        // Safari и некоторые браузеры не умеют кодировать WebP — берём JPEG
+        canvas.toBlob((j) => res({ blob: j, ext: "jpg" }), "image/jpeg", Math.min(q + 0.07, 0.9));
+      },
+      "image/webp",
+      q
+    )
+  );
+}
+
+async function optimize(file) {
+  const full = await encode(await toCanvas(file, 1200), 0.8);
+  const thumb = await encode(await toCanvas(file, 480), 0.78);
+  return { full, thumb };
 }
 
 const storagePath = (url) => (url.split(`/${CONFIG.BUCKET}/`)[1] || "").split("?")[0];
+
+// Пути файла и его миниатюры (для удаления из хранилища)
+const withThumbs = (urls) =>
+  urls
+    .map(storagePath)
+    .filter(Boolean)
+    .flatMap((p) => (/-o\.(webp|jpg)$/.test(p) ? [p, p.replace(/-o\.(webp|jpg)$/, "-o_t.$1")] : [p]));
+
+// Файлы лежат под уникальными именами, поэтому браузер может кэшировать их на год
+const UPLOAD_OPTS = (contentType) => ({ contentType, cacheControl: "31536000" });
 
 async function onSave(e) {
   e.preventDefault();
@@ -213,11 +246,16 @@ async function onSave(e) {
   try {
     const urls = [...keepImages];
     for (const file of files) {
-      const blob = await resize(file);
-      const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error } = await sb.storage.from(CONFIG.BUCKET).upload(path, blob, { contentType: "image/jpeg" });
-      if (error) throw error;
-      urls.push(sb.storage.from(CONFIG.BUCKET).getPublicUrl(path).data.publicUrl);
+      const { full, thumb } = await optimize(file);
+      const base = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-o`;
+      const fullPath = `${base}.${full.ext}`;
+      const thumbPath = `${base}_t.${thumb.ext}`;
+      const st = sb.storage.from(CONFIG.BUCKET);
+      let r = await st.upload(fullPath, full.blob, UPLOAD_OPTS(full.blob.type));
+      if (r.error) throw r.error;
+      r = await st.upload(thumbPath, thumb.blob, UPLOAD_OPTS(thumb.blob.type));
+      if (r.error) throw r.error;
+      urls.push(st.getPublicUrl(fullPath).data.publicUrl);
     }
     const f = new FormData(form);
     const price = f.get("price");
@@ -235,7 +273,7 @@ async function onSave(e) {
       const { error } = await sb.from("products").update(row).eq("id", editing.id);
       if (error) throw error;
       // Удалённые из товара фото убираем и из хранилища (если не получится — не страшно)
-      const removed = (editing.images || []).filter((u) => !urls.includes(u)).map(storagePath).filter(Boolean);
+      const removed = withThumbs((editing.images || []).filter((u) => !urls.includes(u)));
       if (removed.length) await sb.storage.from(CONFIG.BUCKET).remove(removed);
       resetForm();
       showNotice("Изменения сохранены ✓");
@@ -268,7 +306,7 @@ async function loadList() {
       .map((p) => {
         const cat = CATEGORIES.find((c) => c.slug === p.category);
         return `<tr>
-        <td><img src="${esc((p.images || [])[0] || "")}" alt=""></td>
+        <td><img src="${esc(thumbUrl((p.images || [])[0] || ""))}" data-full="${esc((p.images || [])[0] || "")}" alt=""></td>
         <td>${esc(p.name_ru)} ${p.published ? "" : '<span class="tag off">скрыт</span>'}</td>
         <td>${esc(cat ? cat.ru : p.category)}</td>
         <td>${p.price ?? "—"}</td>
@@ -298,7 +336,7 @@ async function loadList() {
         if (error) return showNotice("Ошибка: " + error.message, true);
         if (editing && String(editing.id) === id) resetForm();
         // Чистим файлы из хранилища (если не получится — не страшно)
-        const paths = ((item && item.images) || []).map(storagePath).filter(Boolean);
+        const paths = withThumbs((item && item.images) || []);
         if (paths.length) await sb.storage.from(CONFIG.BUCKET).remove(paths);
       }
       loadList();

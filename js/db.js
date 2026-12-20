@@ -1,6 +1,28 @@
 import { CONFIG } from "./config.js";
 
-export const isConfigured = () => !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+// Для фото, загруженных через админку (имя заканчивается на -o.webp / -o.jpg),
+// рядом лежит лёгкая миниатюра -o_t.webp / -o_t.jpg. Для старых фото возвращаем как есть.
+export function thumbUrl(u) {
+  return typeof u === "string" && /-o\.(webp|jpg)(\?.*)?$/.test(u) ? u.replace(/-o\.(webp|jpg)/, "-o_t.$1") : u;
+}
+
+// Если миниатюры вдруг нет — подставляем полное фото
+export function installImgFallback() {
+  document.addEventListener(
+    "error",
+    (e) => {
+      const el = e.target;
+      if (el && el.tagName === "IMG" && el.dataset.full && el.src !== el.dataset.full) {
+        const full = el.dataset.full;
+        delete el.dataset.full;
+        el.src = full;
+      }
+    },
+    true
+  );
+}
+
+export const isConfigured =() => !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 
 let client = null;
 export async function getClient() {

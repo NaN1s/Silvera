@@ -1,7 +1,9 @@
 import { CONFIG } from "./config.js";
 import { CATEGORIES } from "./categories.js";
 import { t, getLang, setLang, applyI18n, pick } from "./i18n.js";
-import { fetchProducts, getClient } from "./db.js";
+import { fetchProducts, getClient, thumbUrl, installImgFallback } from "./db.js";
+
+installImgFallback();
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) =>
@@ -46,7 +48,7 @@ function cardHTML(p, i = 0) {
   return `
   <article class="card reveal" ${delay(i)}>
     <button class="card-img" data-action="open" data-id="${esc(p.id)}" aria-label="${esc(pick(p, "name"))}">
-      ${img ? `<img src="${esc(img)}" alt="${esc(pick(p, "name"))}" loading="lazy">` : ""}
+      ${img ? `<img src="${esc(thumbUrl(img))}" data-full="${esc(img)}" alt="${esc(pick(p, "name"))}" loading="lazy" decoding="async">` : ""}
     </button>
     <div class="card-body">
       ${cat ? `<p class="card-cat">${esc(catLabel(cat))}</p>` : ""}
@@ -79,7 +81,7 @@ function viewHome() {
     const p = products.find((x) => x.category === c.slug && firstImg(x));
     return `
     <a class="tile reveal" ${delay(i)} href="#/c/${c.slug}">
-      ${p ? `<img class="tile-img" src="${esc(firstImg(p))}" alt="" loading="lazy">` : ""}
+      ${p ? `<img class="tile-img" src="${esc(thumbUrl(firstImg(p)))}" data-full="${esc(firstImg(p))}" alt="" loading="lazy" decoding="async">` : ""}
       <i class="sheen"></i>
       <span class="tile-label">${esc(catLabel(c))}<em>→</em></span>
     </a>`;
@@ -344,7 +346,7 @@ function renderCart() {
         .map(
           ({ p, qty }) => `
       <div class="cart-row">
-        <img src="${esc(firstImg(p))}" alt="">
+        <img src="${esc(thumbUrl(firstImg(p)))}" data-full="${esc(firstImg(p))}" alt="">
         <div class="cart-info">
           <strong>${esc(pick(p, "name"))}</strong>
           <span class="muted">${hasPrice(p) ? fmt(p.price) : t("priceOnRequest")}</span>
@@ -430,7 +432,7 @@ function openProduct(id) {
       ${
         imgs.length > 1
           ? `<div class="thumbs">${imgs
-              .map((u) => `<img src="${esc(u)}" alt="" data-action="thumb" data-src="${esc(u)}">`)
+              .map((u) => `<img src="${esc(thumbUrl(u))}" data-full="${esc(u)}" alt="" data-action="thumb" data-src="${esc(u)}">`)
               .join("")}</div>`
           : ""
       }
